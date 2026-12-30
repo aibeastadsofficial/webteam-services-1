@@ -47,6 +47,12 @@ export async function POST(req: Request) {
       return badRequest("Unsupported file extension");
     }
 
+    if (process.env.VERCEL === "1") {
+      return badRequest(
+        "Direct filesystem uploads are disabled on serverless deployments. Please register an external image/video URL or connect Vercel Blob storage."
+      );
+    }
+
     if (!fs.existsSync(UPLOAD_DIR)) {
       fs.mkdirSync(UPLOAD_DIR, { recursive: true });
     }

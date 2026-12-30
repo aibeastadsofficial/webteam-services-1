@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 import type {
@@ -36,93 +37,140 @@ interface SqliteDb {
   prepare: (sql: string) => SqliteStatement;
 }
 
-const DATA_DIR = path.join(process.cwd(), "data");
+interface MemoryStore {
+  settings: SiteSettings;
+  stats: CompanyStat[];
+  services: ServiceItem[];
+  projects: ProjectItem[];
+  testimonials: TestimonialItem[];
+  team: TeamMember[];
+  media: MediaAsset[];
+  pages: PageContent[];
+  enquiries: EnquiryItem[];
+}
+
+function resolveDataDir(): string {
+  if (process.env.VERCEL === "1") {
+    return path.join(os.tmpdir(), "webteam-services-data");
+  }
+  return path.join(process.cwd(), "data");
+}
+
+const DATA_DIR = resolveDataDir();
 const DB_PATH = path.join(DATA_DIR, "agency.db");
 
 declare global {
   var __webteamSqliteDb: SqliteDb | undefined;
+  var __webteamMemoryStore: MemoryStore | undefined;
+  var __webteamUseMemory: boolean | undefined;
 }
 
-function loadSqliteConstructor(): new (path: string) => SqliteDb {
-  const proc = process as unknown as {
-    getBuiltinModule?: (name: string) => {
-      DatabaseSync: new (path: string) => SqliteDb;
+function getMemoryStore(): MemoryStore {
+  if (!globalThis.__webteamMemoryStore) {
+    globalThis.__webteamMemoryStore = {
+      settings: structuredClone(SEED_SETTINGS),
+      stats: structuredClone(SEED_STATS),
+      services: structuredClone(SEED_SERVICES),
+      projects: structuredClone(SEED_PROJECTS),
+      testimonials: structuredClone(SEED_TESTIMONIALS),
+      team: structuredClone(SEED_TEAM),
+      media: structuredClone(SEED_MEDIA),
+      pages: structuredClone(SEED_PAGES),
+      enquiries: [],
     };
-  };
-  const mod = proc.getBuiltinModule?.("node:sqlite");
-  if (!mod?.DatabaseSync) {
-    throw new Error(
-      "node:sqlite is unavailable in this Node runtime (requires Node >= 22.5)."
-    );
   }
-  return mod.DatabaseSync;
+  return globalThis.__webteamMemoryStore;
 }
 
-function getDb(): SqliteDb {
-  if (globalThis.__webteamSqliteDb) {
-    return globalThis.__webteamSqliteDb;
+function loadSqliteConstructor(): (new (path: string) => SqliteDb) | null {
+  try {
+    const proc = process as unknown as {
+      getBuiltinModule?: (name: string) => {
+        DatabaseSync?: new (path: string) => SqliteDb;
+      };
+    };
+    const mod = proc.getBuiltinModule?.("node:sqlite");
+    return mod?.DatabaseSync ?? null;
+  } catch {
+    return null;
   }
+}
 
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
+function getDb(): SqliteDb | null {
+  if (globalThis.__webteamUseMemory) return null;
+  if (globalThis.__webteamSqliteDb) return globalThis.__webteamSqliteDb;
 
   const DatabaseSync = loadSqliteConstructor();
-  const db = new DatabaseSync(DB_PATH);
+  if (!DatabaseSync) {
+    globalThis.__webteamUseMemory = true;
+    return null;
+  }
 
-  db.exec(`
-    PRAGMA journal_mode = WAL;
-    CREATE TABLE IF NOT EXISTS settings (
-      id TEXT PRIMARY KEY,
-      json TEXT NOT NULL
-    );
-    CREATE TABLE IF NOT EXISTS stats (
-      id TEXT PRIMARY KEY,
-      sort_order INTEGER NOT NULL DEFAULT 0,
-      json TEXT NOT NULL
-    );
-    CREATE TABLE IF NOT EXISTS services (
-      id TEXT PRIMARY KEY,
-      slug TEXT UNIQUE NOT NULL,
-      sort_order INTEGER NOT NULL DEFAULT 0,
-      json TEXT NOT NULL
-    );
-    CREATE TABLE IF NOT EXISTS projects (
-      id TEXT PRIMARY KEY,
-      slug TEXT UNIQUE NOT NULL,
-      sort_order INTEGER NOT NULL DEFAULT 0,
-      json TEXT NOT NULL
-    );
-    CREATE TABLE IF NOT EXISTS testimonials (
-      id TEXT PRIMARY KEY,
-      sort_order INTEGER NOT NULL DEFAULT 0,
-      json TEXT NOT NULL
-    );
-    CREATE TABLE IF NOT EXISTS team (
-      id TEXT PRIMARY KEY,
-      sort_order INTEGER NOT NULL DEFAULT 0,
-      json TEXT NOT NULL
-    );
-    CREATE TABLE IF NOT EXISTS media (
-      id TEXT PRIMARY KEY,
-      created_at TEXT NOT NULL,
-      json TEXT NOT NULL
-    );
-    CREATE TABLE IF NOT EXISTS pages (
-      slug TEXT PRIMARY KEY,
-      json TEXT NOT NULL
-    );
-    CREATE TABLE IF NOT EXISTS enquiries (
-      id TEXT PRIMARY KEY,
-      status TEXT NOT NULL DEFAULT 'new',
-      created_at TEXT NOT NULL,
-      json TEXT NOT NULL
-    );
-  `);
+  try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
 
-  seedIfEmpty(db);
-  globalThis.__webteamSqliteDb = db;
-  return db;
+    const db = new DatabaseSync(DB_PATH);
+    db.exec(`
+      PRAGMA busy_timeout = 5000;
+      PRAGMA journal_mode = WAL;
+      CREATE TABLE IF NOT EXISTS settings (
+        id TEXT PRIMARY KEY,
+        json TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS stats (
+        id TEXT PRIMARY KEY,
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        json TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS services (
+        id TEXT PRIMARY KEY,
+        slug TEXT UNIQUE NOT NULL,
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        json TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS projects (
+        id TEXT PRIMARY KEY,
+        slug TEXT UNIQUE NOT NULL,
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        json TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS testimonials (
+        id TEXT PRIMARY KEY,
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        json TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS team (
+        id TEXT PRIMARY KEY,
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        json TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS media (
+        id TEXT PRIMARY KEY,
+        created_at TEXT NOT NULL,
+        json TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS pages (
+        slug TEXT PRIMARY KEY,
+        json TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS enquiries (
+        id TEXT PRIMARY KEY,
+        status TEXT NOT NULL DEFAULT 'new',
+        created_at TEXT NOT NULL,
+        json TEXT NOT NULL
+      );
+    `);
+
+    seedIfEmpty(db);
+    globalThis.__webteamSqliteDb = db;
+    return db;
+  } catch (err) {
+    console.warn("[DB] Falling back to in-memory seed store:", err);
+    globalThis.__webteamUseMemory = true;
+    return null;
+  }
 }
 
 function seedIfEmpty(db: SqliteDb) {
@@ -130,7 +178,7 @@ function seedIfEmpty(db: SqliteDb) {
     .prepare("SELECT id FROM settings WHERE id = 'default'")
     .get();
   if (!existingSettings) {
-    db.prepare("INSERT INTO settings (id, json) VALUES (?, ?)").run(
+    db.prepare("INSERT OR IGNORE INTO settings (id, json) VALUES (?, ?)").run(
       "default",
       JSON.stringify(SEED_SETTINGS)
     );
@@ -141,7 +189,7 @@ function seedIfEmpty(db: SqliteDb) {
   };
   if (statCount.c === 0) {
     const stmt = db.prepare(
-      "INSERT INTO stats (id, sort_order, json) VALUES (?, ?, ?)"
+      "INSERT OR IGNORE INTO stats (id, sort_order, json) VALUES (?, ?, ?)"
     );
     for (const s of SEED_STATS) {
       stmt.run(s.id, s.sortOrder, JSON.stringify(s));
@@ -153,7 +201,7 @@ function seedIfEmpty(db: SqliteDb) {
   };
   if (srvCount.c === 0) {
     const stmt = db.prepare(
-      "INSERT INTO services (id, slug, sort_order, json) VALUES (?, ?, ?, ?)"
+      "INSERT OR IGNORE INTO services (id, slug, sort_order, json) VALUES (?, ?, ?, ?)"
     );
     for (const s of SEED_SERVICES) {
       stmt.run(s.id, s.slug, s.sortOrder, JSON.stringify(s));
@@ -165,7 +213,7 @@ function seedIfEmpty(db: SqliteDb) {
   };
   if (projCount.c === 0) {
     const stmt = db.prepare(
-      "INSERT INTO projects (id, slug, sort_order, json) VALUES (?, ?, ?, ?)"
+      "INSERT OR IGNORE INTO projects (id, slug, sort_order, json) VALUES (?, ?, ?, ?)"
     );
     for (const p of SEED_PROJECTS) {
       stmt.run(p.id, p.slug, p.sortOrder, JSON.stringify(p));
@@ -177,7 +225,7 @@ function seedIfEmpty(db: SqliteDb) {
     .get() as { c: number };
   if (testCount.c === 0) {
     const stmt = db.prepare(
-      "INSERT INTO testimonials (id, sort_order, json) VALUES (?, ?, ?)"
+      "INSERT OR IGNORE INTO testimonials (id, sort_order, json) VALUES (?, ?, ?)"
     );
     for (const t of SEED_TESTIMONIALS) {
       stmt.run(t.id, t.sortOrder, JSON.stringify(t));
@@ -189,7 +237,7 @@ function seedIfEmpty(db: SqliteDb) {
   };
   if (teamCount.c === 0) {
     const stmt = db.prepare(
-      "INSERT INTO team (id, sort_order, json) VALUES (?, ?, ?)"
+      "INSERT OR IGNORE INTO team (id, sort_order, json) VALUES (?, ?, ?)"
     );
     for (const m of SEED_TEAM) {
       stmt.run(m.id, m.sortOrder, JSON.stringify(m));
@@ -201,7 +249,7 @@ function seedIfEmpty(db: SqliteDb) {
   };
   if (medCount.c === 0) {
     const stmt = db.prepare(
-      "INSERT INTO media (id, created_at, json) VALUES (?, ?, ?)"
+      "INSERT OR IGNORE INTO media (id, created_at, json) VALUES (?, ?, ?)"
     );
     for (const m of SEED_MEDIA) {
       stmt.run(m.id, m.createdAt, JSON.stringify(m));
@@ -212,7 +260,9 @@ function seedIfEmpty(db: SqliteDb) {
     c: number;
   };
   if (pageCount.c === 0) {
-    const stmt = db.prepare("INSERT INTO pages (slug, json) VALUES (?, ?)");
+    const stmt = db.prepare(
+      "INSERT OR IGNORE INTO pages (slug, json) VALUES (?, ?)"
+    );
     for (const p of SEED_PAGES) {
       stmt.run(p.slug, JSON.stringify(p));
     }
@@ -221,6 +271,7 @@ function seedIfEmpty(db: SqliteDb) {
 
 export function getSiteSettings(): SiteSettings {
   const db = getDb();
+  if (!db) return getMemoryStore().settings;
   const row = db
     .prepare("SELECT json FROM settings WHERE id = 'default'")
     .get() as { json: string } | undefined;
@@ -242,6 +293,10 @@ export function updateSiteSettings(
     },
     updatedAt: new Date().toISOString(),
   };
+  if (!db) {
+    getMemoryStore().settings = next;
+    return next;
+  }
   db.prepare("INSERT OR REPLACE INTO settings (id, json) VALUES (?, ?)").run(
     "default",
     JSON.stringify(next)
@@ -251,6 +306,11 @@ export function updateSiteSettings(
 
 export function listStats(): CompanyStat[] {
   const db = getDb();
+  if (!db) {
+    return [...getMemoryStore().stats].sort(
+      (a, b) => a.sortOrder - b.sortOrder
+    );
+  }
   const rows = db
     .prepare("SELECT json FROM stats ORDER BY sort_order ASC")
     .all() as { json: string }[];
@@ -263,6 +323,13 @@ export function upsertStat(item: CompanyStat): CompanyStat {
     ...item,
     id: item.id || `stat-${crypto.randomUUID().slice(0, 8)}`,
   };
+  if (!db) {
+    const store = getMemoryStore();
+    const idx = store.stats.findIndex((s) => s.id === record.id);
+    if (idx >= 0) store.stats[idx] = record;
+    else store.stats.push(record);
+    return record;
+  }
   db.prepare(
     "INSERT OR REPLACE INTO stats (id, sort_order, json) VALUES (?, ?, ?)"
   ).run(record.id, record.sortOrder, JSON.stringify(record));
@@ -271,12 +338,22 @@ export function upsertStat(item: CompanyStat): CompanyStat {
 
 export function deleteStat(id: string): boolean {
   const db = getDb();
+  if (!db) {
+    const store = getMemoryStore();
+    store.stats = store.stats.filter((s) => s.id !== id);
+    return true;
+  }
   db.prepare("DELETE FROM stats WHERE id = ?").run(id);
   return true;
 }
 
 export function listServices(): ServiceItem[] {
   const db = getDb();
+  if (!db) {
+    return [...getMemoryStore().services].sort(
+      (a, b) => a.sortOrder - b.sortOrder
+    );
+  }
   const rows = db
     .prepare("SELECT json FROM services ORDER BY sort_order ASC")
     .all() as { json: string }[];
@@ -285,6 +362,9 @@ export function listServices(): ServiceItem[] {
 
 export function getServiceBySlug(slug: string): ServiceItem | null {
   const db = getDb();
+  if (!db) {
+    return getMemoryStore().services.find((s) => s.slug === slug) ?? null;
+  }
   const row = db
     .prepare("SELECT json FROM services WHERE slug = ?")
     .get(slug) as { json: string } | undefined;
@@ -297,6 +377,13 @@ export function upsertService(item: ServiceItem): ServiceItem {
     ...item,
     id: item.id || `srv-${crypto.randomUUID().slice(0, 8)}`,
   };
+  if (!db) {
+    const store = getMemoryStore();
+    const idx = store.services.findIndex((s) => s.id === record.id);
+    if (idx >= 0) store.services[idx] = record;
+    else store.services.push(record);
+    return record;
+  }
   db.prepare(
     "INSERT OR REPLACE INTO services (id, slug, sort_order, json) VALUES (?, ?, ?, ?)"
   ).run(record.id, record.slug, record.sortOrder, JSON.stringify(record));
@@ -305,12 +392,22 @@ export function upsertService(item: ServiceItem): ServiceItem {
 
 export function deleteService(id: string): boolean {
   const db = getDb();
+  if (!db) {
+    const store = getMemoryStore();
+    store.services = store.services.filter((s) => s.id !== id);
+    return true;
+  }
   db.prepare("DELETE FROM services WHERE id = ?").run(id);
   return true;
 }
 
 export function listProjects(): ProjectItem[] {
   const db = getDb();
+  if (!db) {
+    return [...getMemoryStore().projects].sort(
+      (a, b) => a.sortOrder - b.sortOrder
+    );
+  }
   const rows = db
     .prepare("SELECT json FROM projects ORDER BY sort_order ASC")
     .all() as { json: string }[];
@@ -319,6 +416,9 @@ export function listProjects(): ProjectItem[] {
 
 export function getProjectBySlug(slug: string): ProjectItem | null {
   const db = getDb();
+  if (!db) {
+    return getMemoryStore().projects.find((p) => p.slug === slug) ?? null;
+  }
   const row = db
     .prepare("SELECT json FROM projects WHERE slug = ?")
     .get(slug) as { json: string } | undefined;
@@ -331,6 +431,13 @@ export function upsertProject(item: ProjectItem): ProjectItem {
     ...item,
     id: item.id || `proj-${crypto.randomUUID().slice(0, 8)}`,
   };
+  if (!db) {
+    const store = getMemoryStore();
+    const idx = store.projects.findIndex((p) => p.id === record.id);
+    if (idx >= 0) store.projects[idx] = record;
+    else store.projects.push(record);
+    return record;
+  }
   db.prepare(
     "INSERT OR REPLACE INTO projects (id, slug, sort_order, json) VALUES (?, ?, ?, ?)"
   ).run(record.id, record.slug, record.sortOrder, JSON.stringify(record));
@@ -339,12 +446,22 @@ export function upsertProject(item: ProjectItem): ProjectItem {
 
 export function deleteProject(id: string): boolean {
   const db = getDb();
+  if (!db) {
+    const store = getMemoryStore();
+    store.projects = store.projects.filter((p) => p.id !== id);
+    return true;
+  }
   db.prepare("DELETE FROM projects WHERE id = ?").run(id);
   return true;
 }
 
 export function listTestimonials(): TestimonialItem[] {
   const db = getDb();
+  if (!db) {
+    return [...getMemoryStore().testimonials].sort(
+      (a, b) => a.sortOrder - b.sortOrder
+    );
+  }
   const rows = db
     .prepare("SELECT json FROM testimonials ORDER BY sort_order ASC")
     .all() as { json: string }[];
@@ -357,6 +474,13 @@ export function upsertTestimonial(item: TestimonialItem): TestimonialItem {
     ...item,
     id: item.id || `test-${crypto.randomUUID().slice(0, 8)}`,
   };
+  if (!db) {
+    const store = getMemoryStore();
+    const idx = store.testimonials.findIndex((t) => t.id === record.id);
+    if (idx >= 0) store.testimonials[idx] = record;
+    else store.testimonials.push(record);
+    return record;
+  }
   db.prepare(
     "INSERT OR REPLACE INTO testimonials (id, sort_order, json) VALUES (?, ?, ?)"
   ).run(record.id, record.sortOrder, JSON.stringify(record));
@@ -365,12 +489,22 @@ export function upsertTestimonial(item: TestimonialItem): TestimonialItem {
 
 export function deleteTestimonial(id: string): boolean {
   const db = getDb();
+  if (!db) {
+    const store = getMemoryStore();
+    store.testimonials = store.testimonials.filter((t) => t.id !== id);
+    return true;
+  }
   db.prepare("DELETE FROM testimonials WHERE id = ?").run(id);
   return true;
 }
 
 export function listTeam(): TeamMember[] {
   const db = getDb();
+  if (!db) {
+    return [...getMemoryStore().team].sort(
+      (a, b) => a.sortOrder - b.sortOrder
+    );
+  }
   const rows = db
     .prepare("SELECT json FROM team ORDER BY sort_order ASC")
     .all() as { json: string }[];
@@ -383,6 +517,13 @@ export function upsertTeamMember(item: TeamMember): TeamMember {
     ...item,
     id: item.id || `team-${crypto.randomUUID().slice(0, 8)}`,
   };
+  if (!db) {
+    const store = getMemoryStore();
+    const idx = store.team.findIndex((m) => m.id === record.id);
+    if (idx >= 0) store.team[idx] = record;
+    else store.team.push(record);
+    return record;
+  }
   db.prepare(
     "INSERT OR REPLACE INTO team (id, sort_order, json) VALUES (?, ?, ?)"
   ).run(record.id, record.sortOrder, JSON.stringify(record));
@@ -391,12 +532,18 @@ export function upsertTeamMember(item: TeamMember): TeamMember {
 
 export function deleteTeamMember(id: string): boolean {
   const db = getDb();
+  if (!db) {
+    const store = getMemoryStore();
+    store.team = store.team.filter((m) => m.id !== id);
+    return true;
+  }
   db.prepare("DELETE FROM team WHERE id = ?").run(id);
   return true;
 }
 
 export function listMedia(): MediaAsset[] {
   const db = getDb();
+  if (!db) return [...getMemoryStore().media];
   const rows = db
     .prepare("SELECT json FROM media ORDER BY created_at DESC")
     .all() as { json: string }[];
@@ -412,6 +559,10 @@ export function addMediaAsset(
     id: `med-${crypto.randomUUID().slice(0, 8)}`,
     createdAt: new Date().toISOString(),
   };
+  if (!db) {
+    getMemoryStore().media.unshift(record);
+    return record;
+  }
   db.prepare(
     "INSERT INTO media (id, created_at, json) VALUES (?, ?, ?)"
   ).run(record.id, record.createdAt, JSON.stringify(record));
@@ -420,12 +571,18 @@ export function addMediaAsset(
 
 export function deleteMediaAsset(id: string): boolean {
   const db = getDb();
+  if (!db) {
+    const store = getMemoryStore();
+    store.media = store.media.filter((m) => m.id !== id);
+    return true;
+  }
   db.prepare("DELETE FROM media WHERE id = ?").run(id);
   return true;
 }
 
 export function listPages(): PageContent[] {
   const db = getDb();
+  if (!db) return [...getMemoryStore().pages];
   const rows = db.prepare("SELECT json FROM pages").all() as {
     json: string;
   }[];
@@ -434,6 +591,9 @@ export function listPages(): PageContent[] {
 
 export function getPageContent(slug: string): PageContent | null {
   const db = getDb();
+  if (!db) {
+    return getMemoryStore().pages.find((p) => p.slug === slug) ?? null;
+  }
   const row = db
     .prepare("SELECT json FROM pages WHERE slug = ?")
     .get(slug) as { json: string } | undefined;
@@ -446,6 +606,13 @@ export function upsertPageContent(page: PageContent): PageContent {
     ...page,
     updatedAt: new Date().toISOString(),
   };
+  if (!db) {
+    const store = getMemoryStore();
+    const idx = store.pages.findIndex((p) => p.slug === record.slug);
+    if (idx >= 0) store.pages[idx] = record;
+    else store.pages.push(record);
+    return record;
+  }
   db.prepare("INSERT OR REPLACE INTO pages (slug, json) VALUES (?, ?)").run(
     record.slug,
     JSON.stringify(record)
@@ -455,6 +622,7 @@ export function upsertPageContent(page: PageContent): PageContent {
 
 export function listEnquiries(): EnquiryItem[] {
   const db = getDb();
+  if (!db) return [...getMemoryStore().enquiries];
   const rows = db
     .prepare("SELECT json FROM enquiries ORDER BY created_at DESC")
     .all() as { json: string }[];
@@ -472,6 +640,10 @@ export function createEnquiry(
     notes: "",
     createdAt: new Date().toISOString(),
   };
+  if (!db) {
+    getMemoryStore().enquiries.unshift(record);
+    return record;
+  }
   db.prepare(
     "INSERT INTO enquiries (id, status, created_at, json) VALUES (?, ?, ?, ?)"
   ).run(record.id, record.status, record.createdAt, JSON.stringify(record));
@@ -483,6 +655,14 @@ export function updateEnquiry(
   patch: { status?: EnquiryStatus; notes?: string }
 ): EnquiryItem | null {
   const db = getDb();
+  if (!db) {
+    const store = getMemoryStore();
+    const item = store.enquiries.find((e) => e.id === id);
+    if (!item) return null;
+    if (patch.status) item.status = patch.status;
+    if (typeof patch.notes === "string") item.notes = patch.notes;
+    return item;
+  }
   const row = db
     .prepare("SELECT json FROM enquiries WHERE id = ?")
     .get(id) as { json: string } | undefined;
@@ -501,6 +681,11 @@ export function updateEnquiry(
 
 export function deleteEnquiry(id: string): boolean {
   const db = getDb();
+  if (!db) {
+    const store = getMemoryStore();
+    store.enquiries = store.enquiries.filter((e) => e.id !== id);
+    return true;
+  }
   db.prepare("DELETE FROM enquiries WHERE id = ?").run(id);
   return true;
 }

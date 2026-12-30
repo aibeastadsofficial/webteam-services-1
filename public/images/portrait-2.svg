@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 800" fill="none">
+  <defs>
+    <linearGradient id="p2bg" x1="0" y1="0" x2="600" y2="800" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#14171C"/>
+      <stop offset="100%" stop-color="#090A0D"/>
+    </linearGradient>
+    <radialGradient id="rim2" cx="0.22" cy="0.28" r="0.62">
+      <stop offset="0%" stop-color="#009FE3" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#009FE3" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="600" height="800" fill="url(#p2bg)"/>
+  <rect width="600" height="800" fill="url(#rim2)"/>
+  <rect x="80" y="120" width="440" height="560" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="2"/>
+  <circle cx="300" cy="256" r="98" fill="#232730" stroke="#009FE3" stroke-width="3"/>
+  <path d="M120 800 C125 540, 200 432, 300 432 C400 432, 475 540, 480 800 Z" fill="#121419" stroke="#2D333F" stroke-width="2"/>
+  <rect x="258" y="396" width="84" height="52" rx="14" fill="#1A1D24"/>
+  <text x="48" y="88" fill="#009FE3" font-family="Inter, sans-serif" font-size="16" font-weight="800" letter-spacing="4">FOUNDER PARTNER / 02</text>
+</svg>

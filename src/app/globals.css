@@ -1,0 +1,97 @@
+@import "tailwindcss";
+
+@theme {
+  --color-orange-primary: #ff5c00;
+  --color-black-deep: #111111;
+  --color-white-pure: #ffffff;
+  --color-grey-light: #f4f4f4;
+  --color-grey-muted: #aaaaaa;
+  --color-charcoal: #191919;
+  --color-blue-accent: #009fe3;
+
+  --font-display: var(--font-anton), "Anton", Impact, sans-serif;
+  --font-sans: var(--font-inter), "Inter", system-ui, sans-serif;
+}
+
+:root {
+  --bg-primary: #ffffff;
+  --text-primary: #111111;
+  --accent-orange: #ff5c00;
+  --accent-blue: #009fe3;
+  --grey-light: #f4f4f4;
+  --grey-muted: #aaaaaa;
+  --charcoal: #191919;
+}
+
+html {
+  scroll-behavior: auto;
+  background-color: #ffffff;
+  color: #111111;
+}
+
+body {
+  font-family: var(--font-inter), "Inter", system-ui, -apple-system, sans-serif;
+  background-color: #ffffff;
+  color: #111111;
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.font-display {
+  font-family: var(--font-anton), "Anton", Impact, sans-serif;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+  line-height: 0.92;
+}
+
+/* Swiss editorial grid lines */
+.swiss-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(17, 17, 17, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(17, 17, 17, 0.05) 1px, transparent 1px);
+  background-size: 80px 80px;
+}
+
+.swiss-grid-dark {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  background-size: 80px 80px;
+}
+
+/* Hide scrollbars on horizontal galleries while keeping scrollability */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Perspective helpers for 3D floating mockups */
+.perspective-1600 {
+  perspective: 1600px;
+}
+
+.preserve-3d {
+  transform-style: preserve-3d;
+}
+
+/* Custom selection color */
+::selection {
+  background-color: #ff5c00;
+  color: #ffffff;
+}
+
+/* Reduced motion accessibility */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

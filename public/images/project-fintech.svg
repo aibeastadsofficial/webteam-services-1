@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1200" y2="900" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0C0C0E"/>
+      <stop offset="100%" stop-color="#19191D"/>
+    </linearGradient>
+    <linearGradient id="orangeGlow" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FF5C00" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#FF8A00" stop-opacity="0.15"/>
+    </linearGradient>
+    <linearGradient id="chartFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FF5C00" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#FF5C00" stop-opacity="0.0"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="900" fill="url(#bg)"/>
+  <g opacity="0.07" stroke="#FFFFFF" stroke-width="1">
+    <path d="M0 150H1200M0 300H1200M0 450H1200M0 600H1200M0 750H1200"/>
+    <path d="M200 0V900M400 0V900M600 0V900M800 0V900M1000 0V900"/>
+  </g>
+  <circle cx="980" cy="180" r="260" fill="url(#orangeGlow)" opacity="0.22"/>
+  <rect x="70" y="68" width="1060" height="764" rx="20" fill="#141418" stroke="#2B2B33" stroke-width="2"/>
+  <rect x="70" y="68" width="1060" height="56" rx="20" fill="#1A1A20"/>
+  <circle cx="108" cy="96" r="7" fill="#FF5C00"/>
+  <circle cx="132" cy="96" r="7" fill="#3A3A44"/>
+  <circle cx="156" cy="96" r="7" fill="#3A3A44"/>
+  <rect x="440" y="84" width="320" height="24" rx="12" fill="#23232B"/>
+  <text x="530" y="100" fill="#AAAAAA" font-family="Inter, sans-serif" font-size="11" font-weight="700" letter-spacing="2">VELOX TREASURY OS 2.0</text>
+  <rect x="106" y="156" width="220" height="638" rx="14" fill="#18181D" stroke="#26262E"/>
+  <rect x="130" y="188" width="110" height="14" rx="4" fill="#FF5C00"/>
+  <rect x="130" y="230" width="172" height="36" rx="8" fill="#FF5C00" fill-opacity="0.16" stroke="#FF5C00" stroke-opacity="0.5"/>
+  <rect x="130" y="284" width="140" height="12" rx="4" fill="#33333D"/>
+  <rect x="130" y="324" width="160" height="12" rx="4" fill="#33333D"/>
+  <rect x="130" y="364" width="120" height="12" rx="4" fill="#33333D"/>
+  <rect x="130" y="404" width="150" height="12" rx="4" fill="#33333D"/>
+  <rect x="130" y="684" width="172" height="82" rx="10" fill="#111115" stroke="#2D2D36"/>
+  <text x="148" y="718" fill="#AAAAAA" font-family="Inter, sans-serif" font-size="11">LIVE STREAM</text>
+  <text x="148" y="746" fill="#009FE3" font-family="Inter, sans-serif" font-size="22" font-weight="800">38.4 ms</text>
+  <rect x="356" y="156" width="234" height="150" rx="14" fill="#19191F" stroke="#2B2B34"/>
+  <text x="380" y="192" fill="#AAAAAA" font-family="Inter, sans-serif" font-size="12" letter-spacing="1.5">LIQUIDITY POOL</text>
+  <text x="380" y="246" fill="#FFFFFF" font-family="Inter, sans-serif" font-size="40" font-weight="800">$48.2M</text>
+  <text x="380" y="278" fill="#FF5C00" font-family="Inter, sans-serif" font-size="13" font-weight="700">+18.4% QOQ</text>
+  <rect x="612" y="156" width="234" height="150" rx="14" fill="#FF5C00"/>
+  <text x="636" y="192" fill="#111111" font-family="Inter, sans-serif" font-size="12" font-weight="800" letter-spacing="1.5">SETTLEMENT SPEED</text>
+  <text x="636" y="246" fill="#111111" font-family="Inter, sans-serif" font-size="40" font-weight="900">-64%</text>
+  <text x="636" y="278" fill="#111111" font-family="Inter, sans-serif" font-size="13" font-weight="700">AUTOMATED RECONCILIATION</text>
+  <rect x="868" y="156" width="228" height="150" rx="14" fill="#19191F" stroke="#2B2B34"/>
+  <text x="892" y="192" fill="#AAAAAA" font-family="Inter, sans-serif" font-size="12" letter-spacing="1.5">ACTIVE NODES</text>
+  <text x="892" y="246" fill="#009FE3" font-family="Inter, sans-serif" font-size="40" font-weight="800">12,480</text>
+  <text x="892" y="278" fill="#AAAAAA" font-family="Inter, sans-serif" font-size="13">ZERO ANOMALIES</text>
+  <rect x="356" y="330" width="740" height="296" rx="14" fill="#17171C" stroke="#292932"/>
+  <text x="384" y="368" fill="#FFFFFF" font-family="Inter, sans-serif" font-size="15" font-weight="700">TREASURY TELEMETRY CURVE</text>
+  <path d="M388 570 C460 540, 500 440, 580 465 C660 490, 720 390, 810 410 C900 430, 960 360, 1064 380 L1064 596 L388 596 Z" fill="url(#chartFill)"/>
+  <path d="M388 570 C460 540, 500 440, 580 465 C660 490, 720 390, 810 410 C900 430, 960 360, 1064 380" stroke="#FF5C00" stroke-width="4" stroke-linecap="round"/>
+  <path d="M388 585 C470 570, 540 520, 620 530 C710 540, 780 470, 870 480 C950 490, 1000 435, 1064 445" stroke="#009FE3" stroke-width="2.5" stroke-dasharray="6 6"/>
+  <circle cx="810" cy="410" r="8" fill="#FF5C00" stroke="#FFFFFF" stroke-width="3"/>
+  <rect x="356" y="648" width="356" height="146" rx="14" fill="#19191F" stroke="#292932"/>
+  <rect x="740" y="648" width="356" height="146" rx="14" fill="#19191F" stroke="#292932"/>
+  <rect x="384" y="680" width="120" height="12" rx="4" fill="#FFFFFF"/>
+  <rect x="384" y="710" width="290" height="10" rx="4" fill="#33333D"/>
+  <rect x="384" y="736" width="240" height="10" rx="4" fill="#33333D"/>
+  <rect x="384" y="762" width="180" height="10" rx="4" fill="#FF5C00"/>
+  <rect x="768" y="680" width="140" height="12" rx="4" fill="#FFFFFF"/>
+  <rect x="768" y="714" width="290" height="48" rx="8" fill="#111115"/>
+  <rect x="784" y="732" width="180" height="12" rx="4" fill="#009FE3"/>
+</svg>
